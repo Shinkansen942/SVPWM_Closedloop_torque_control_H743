@@ -173,7 +173,8 @@ int dir=1; // anti clockwise direction is 1 , clockwise is -1
 int pole_pairs=1;
 float angle_now;
 float zero_cross = 0.0f;
-const float ACAPLSB = -0.1031436f;   // ACAPLSB = 3.3/15.626e-3/adc1_range
+const float ACAPLSB = -0.0515592; //x2 @INA333
+// const float ACAPLSB = -0.1031436f; //x1.1 @ INA333   // ACAPLSB = 3.3/15.626e-3/adc1_range
 float filtered_RPM;
 // int int_RPM;
 float filtered_Iq;
@@ -204,7 +205,7 @@ float Ts=(float)1/FREQ;
 const float Rs = 0.126f; //Ohm
 const float Ld = 2.49f * 0.0001f; //H
 const float Lq = 3.8f * 0.0001f; //H
-const float flux_linkage_m = 4.75f * 0.01f; //Wb
+const float flux_linkage_m = 4.75f * 0.01f; //Wb //0.0604
 const float torque_constant = 0.291f; //Nm/A
 const float electrical_constant = 0.031f; //rad/s/V
 const float max_torque = 25;
@@ -941,6 +942,15 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     pid_controller_current_Iabc[1].limit = voltage_limit;
     pid_controller_current_Iabc[2].limit = voltage_limit;
 
+
+    //---Feedback transformation--- 
+    float Id,Iq;
+    cal_Idq(current_phase, _electricalAngle(angle_now, pole_pairs), &Id, &Iq);
+    filtered_Iq=LowPassFilter_operator(Iq,&filter_current_Iq);
+    filtered_Id=LowPassFilter_operator(Id,&filter_current_Id);
+
+    //---Input handling---
+    //temp derate
     float temp_derate = 1.0f;
     #ifdef DISALBE_MOT_OT
     temp_derate = _constrain(((float)abs(T_Mot)-(float)T_DERATE_END)/(T_DERATE_START-T_DERATE_END),0.0f,1.0f);
@@ -948,17 +958,20 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     #ifdef MOT_TEMP_DERATE
     temp_derate = _constrain(((float)abs(T_Mot)-(float)T_DERATE_END)/(T_DERATE_START-T_DERATE_END),0.0f,1.0f);
     #endif
-
+    //input init
     last_percent = _constrain(last_percent,-temp_derate,temp_derate);
     float target_Is = max_current*last_percent;
     float target_Iq = target_Is;
     float target_Id = 0.0f;    
     
-    float Id,Iq;
-    cal_Idq(current_phase, _electricalAngle(angle_now, pole_pairs), &Id, &Iq);
-    filtered_Iq=LowPassFilter_operator(Iq,&filter_current_Iq);
-    filtered_Id=LowPassFilter_operator(Id,&filter_current_Id);
+    //---Torque conversion---
+    #ifdef TORQUE_CONVERSION_MTPA
+    // target_Iq = torque_to_iq(last_percent, filtered_Id);
+    torque_to_current(last_percent, &target_Id, &target_Iq);
 
+    #endif
+
+    //---Decoupling Control---
     float Vd_decoupling = (-1.0f)*(4*filtered_RPM*2*M_PI/60)*Lq*filtered_Iq;
     float Vq_decoupling = (4*filtered_RPM*2*M_PI/60)*(Ld*filtered_Id+flux_linkage_m);
     Vq_decoupling = _constrain(Vq_decoupling,-voltage_limit,voltage_limit);
@@ -966,7 +979,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     
     float Id_fw = 0.0f;
     float Iq_fw = target_Iq;
-    float Id_MTPA = 0.0f;
+    float Id_MTPA = target_Id;
 
     #ifdef FIELD_WEAKENING
     Id_fw = field_weaking_control(fabsf(filtered_RPM),fabsf(filtered_Iq),fabsf(Id_controller_output),voltage_limit);
@@ -985,7 +998,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     Id_fw = -MAX_FLUX_ID;
     #endif
     
-    float Id_flux_control = Id_fw<Id_MTPA?Id_fw:Id_MTPA;
+    float Id_flux_control = Id_fw<Id_MTPA ? Id_fw : Id_MTPA;
     // target_Id = _constrain(Id_flux_control,(-MAX_FLUX_ID)*fabsf(last_percent)*4.0f,0.0f);
     target_Id = Id_flux_control;
     // if(filtered_RPM > voltage_power_supply/(electrical_constant+0.02f) && last_percent == 0.0f)
@@ -1035,7 +1048,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
       } 
     }
     
-    setPhaseVoltage(Iq_controller_output, Id_controller_output, _electricalAngle(angle_now, pole_pairs),TIM1,-Iabc_controller_output[0],-Iabc_controller_output[1],-Iabc_controller_output[2]);
+    setPhaseVoltage(Iq_controller_output, Id_controller_output, _electricalAngle(angle_now, pole_pairs), filtered_RPM, TIM1,-Iabc_controller_output[0],-Iabc_controller_output[1],-Iabc_controller_output[2]);
     
 
     if (indexLED == freq/2)
@@ -1076,7 +1089,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     {
       report_status |= REPORT_STATUS_FAULT;
     }
-    if(ADC3_arr[0]*DCVPLSB > 55)
+    if(voltage_power_supply > 55)
     {
       report_status |= REPORT_STATUS_HV;
     }
@@ -1088,6 +1101,10 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
       // int16_t report_RPM = (int16_t) roundf(zero_cross/4*100*60);
       zero_cross = 0.0f;
       int16_t report_torque = (int16_t) roundf(filtered_Iq/max_current*1000);
+      
+      #ifdef TORQUE_CONVERSION_MTPA
+      report_torque = (int16_t) roundf(current_to_torque(filtered_Iq, filtered_Id)/max_torque*1000);
+      #endif
       // int16_t report_torque = (int16_t) roundf(Ia/max_current*1000);
       // report_torque = LowPassFilter_operator(report_torque,&filter_report_torque);
       CAN_Send_Status(report_status,report_torque,report_RPM);

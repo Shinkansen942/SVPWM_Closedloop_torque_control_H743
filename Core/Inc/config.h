@@ -11,28 +11,33 @@
 // #define OVERRIDE_OCP    //define to enable hardware ocp override
 // #define CAN_CONFIG      //define to enable use CAN to change variables
 // #define SIXSTEP         //define to enable six step comutation
-#define VQ_LEQ_0        //define to use Vq less than 0
+// #define VQ_LEQ_0        //define to use Vq less than 0 (not used)
 #define MIDDLE_CLAMP    //define to use middle clamp
 #define SVPWM           //define to use SVPWM
+#define LINEAR_LIMITED_SVPWM //define to use linear limited SVPWM (corrects duty scaleing)
+#define ANGLE_LAG_FIX  //define to enable angle lag fix cause by sampling and controller delay at high speed
 #define DECOUPLING    //define to enable decoupling in current controller
 #define ANTI_WINDUP     //define to enable anti windup in PID controllers
 #define MOT_TEMP_DERATE //define to enable motor temperature derate
 #define FIELD_WEAKENING //define to enable field weakening control
-// #define FIELD_WEAKENING_ANGLE // define to enable field weakening angle control
+// #define FIELD_WEAKENING_ANGLE // define to enable field weakening angle control //not verified yet
 // #define MTPA            //define to enable MTPA control
 // #define DISABLE_MOT_OT //define to disable motor overtemperature fault
 // #define OVERSPEED_PROT  //define to enable overspeed protection
 #define FW_STARTUP_ID_FIX   //define to enable fixed d-axis current during field weakening startup
 // #define PERMANENT_FLUX      //define to always apply maximum flux weakening current
 // #define MAX_600V            //600V sensing, undefine to use 400V sensing
+#define TORQUE_CONVERSION_MTPA //define to enable torque to current conversion using iterative MTPA
 
 
 // Motor number
-#define MOT_FL
+// #define MOT_FL
 // #define MOT_FR //use FR board with MAX_600V
-// #define MOT_RR 
+#define MOT_RR 
 // #define MOT_RL 
 // #define MOT_CAL
+
+//NOTE: Different mianboard may have different INA333 gain, so the ACAPLSB value should be adjusted accordingly.
 
 // Protections
 #define SOFTOCP 70
@@ -57,12 +62,18 @@
 #define MAX_TORQUE_FW_ID    40.0f   //40A
 #define MINIMUM_FW_ID       2.0f    //2A
 
-#define QKP     0.8f   // 2.3f //4.8f
-#define DKP     3.0f   // 2.3f //3.84f
-#define QKI     200.0f // 724.5f //3.0f
-#define DKI     25.0f // 724.5f //3.0f
-#define FWKP    0.0f
-#define FWKI    1000.0f
+#define QKP     0.8f   // 2.3f //4.8f //1.4f (new)
+#define DKP     3.0f   // 2.3f //3.84f //0.92f (new)
+#define QKI     200.0f // 724.5f //3.0f //466f (new)
+#define DKI     25.0f // 724.5f //3.0f // 466f (new)
+#define FWKP    0.0f //not used
+#define FWKI    1000.0f //not used
+
+//SIMULINK tuned PID values
+// #define QKP              1.4f
+// #define DKP              0.92f
+// #define QKI              466f 
+// #define DKI              466f
 
 //MATLAB tuned PID values
 // #define QKP             0.226f

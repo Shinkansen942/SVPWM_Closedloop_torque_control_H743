@@ -71,8 +71,15 @@ void setPwm(float Ua, float Ub, float Uc, TIM_TypeDef * TIM_BASE) {
 
 }
 
-void setPhaseVoltage(float Uq,float Ud, float angle_el, TIM_TypeDef * TIM_BASE,float Va,float Vb,float Vc) {
-  angle_el = _normalizeAngle(angle_el);
+void setPhaseVoltage(float Uq,float Ud, float angle_el, float rpm, TIM_TypeDef * TIM_BASE,float Va,float Vb,float Vc) {
+  float omega_e = 4 * rpm * 2*M_PI/60;      //electrical rad/s (signed, works in both directions)
+  float dth = 0;
+  #ifdef ANGLE_LAG_FIX
+  // dth = 0.327 rad = 18.74 degree @18000 rpm
+  dth = omega_e * Ts;     //lagging electrical rad per sample
+  dth = _constrain(dth, -M_PI/6, M_PI/6); //limit to 30 degrees per sample
+  #endif                    
+  angle_el = _normalizeAngle(angle_el + dth); //leading angle for svpwm
   
   // #ifdef VQ_LEQ_0
   // if (Uq <0 ){
@@ -88,17 +95,39 @@ void setPhaseVoltage(float Uq,float Ud, float angle_el, TIM_TypeDef * TIM_BASE,f
   float sa;
   float ca;
   _sincos(angle_el,&sa,&ca);
+
   float Ualpha =  ca * Ud - sa * Uq;  
   float Ubeta =  sa * Ud + ca * Uq;
+
+  #ifdef LINEAR_LIMITED_SVPWM
+  float Us = sqrtf(Ualpha*Ualpha + Ubeta*Ubeta);
+  float Umax = voltage_power_supply / sqrtf(3) * 1.16; //limit to 116% of the max line-neutral voltage for linear SVPWM
+  if (Us > Umax)
+  {
+    float scale = Umax / Us;
+    Ualpha *= scale;
+    Ubeta *= scale;
+  }
+  #endif
+
   float Ua = Ualpha;
   float Ub = -0.5f * Ualpha + _SQRT3_2 * Ubeta;
   float Uc = -0.5f * Ualpha - _SQRT3_2 * Ubeta;
   Ua -= Va;
   Ub -= Vb;
   Uc -= Vc;
+  #ifndef LINEAR_LIMITED_SVPWM
   float Da = _constrain((Ua / voltage_power_supply+1)/2,0.0f,1.0f);
   float Db = _constrain((Ub / voltage_power_supply+1)/2,0.0f,1.0f);
   float Dc = _constrain((Uc / voltage_power_supply+1)/2,0.0f,1.0f);
+  #endif
+
+  #ifdef LINEAR_LIMITED_SVPWM
+  float Da = _constrain((Ua / voltage_power_supply),0.0f,1.0f);
+  float Db = _constrain((Ub / voltage_power_supply),0.0f,1.0f);
+  float Dc = _constrain((Uc / voltage_power_supply),0.0f,1.0f);
+  #endif
+
   #ifdef SVPWM
   float center = 0.5f;
   // discussed here: https://community.simplefoc.com/t/embedded-world-2023-stm32-cordic-co-processor/3107/165?u=candas1
