@@ -173,8 +173,8 @@ int dir=1; // anti clockwise direction is 1 , clockwise is -1
 int pole_pairs=1;
 float angle_now;
 float zero_cross = 0.0f;
-const float ACAPLSB = -0.0515592; //x2 @INA333
-// const float ACAPLSB = -0.1031436f; //x1.1 @ INA333   // ACAPLSB = 3.3/15.626e-3/adc1_range
+// const float ACAPLSB = -0.0515592; //x2 @INA333
+const float ACAPLSB = -0.1031184f;//-0.1031436f; //x1.1 @ INA333   // ACAPLSB = 3.3/15.626e-3/adc1_range
 float filtered_RPM;
 // int int_RPM;
 float filtered_Iq;
@@ -205,7 +205,7 @@ float Ts=(float)1/FREQ;
 const float Rs = 0.126f; //Ohm
 const float Ld = 2.49f * 0.0001f; //H
 const float Lq = 3.8f * 0.0001f; //H
-const float flux_linkage_m = 4.75f * 0.01f; //Wb //0.0604
+const float flux_linkage_m = 4.75f * 0.01f; //Wb //0.0604f;
 const float torque_constant = 0.291f; //Nm/A
 const float electrical_constant = 0.031f; //rad/s/V
 const float max_torque = 25;
@@ -282,6 +282,8 @@ lpf_t filter_RPM = {.Tf=RPMTF,.y_prev=0.0f};
 lpf_t filter_Idfw = {.Tf=FWTF,.y_prev=0.0f};
 lpf_t filter_Idc = {.Tf=REPORTDCTF,.y_prev=0.0f};
 lpf_t filter_report_torque = {.Tf=0.008f,.y_prev=0.0f}; //Tf=100ms
+lpf_t filter_temp_derate = {.Tf=0.008f,.y_prev=0.0f}; //Tf=100ms
+
 pidc_t pid_controller_current_Iq = {.P=QKP,.I=QKI,.D=QKD,.output_ramp=PID_RAMP,.limit=PID_LIMIT,.error_prev=0,.output_prev=0,.integral_prev=0};
 pidc_t pid_controller_current_Id = {.P=DKP,.I=DKI,.D=DKD,.output_ramp=PID_RAMP,.limit=PID_LIMIT,.error_prev=0,.output_prev=0,.integral_prev=0};
 pidc_t pid_controller_current_OCP = {.P=1.0f,.I=1.0f,.D=PID_D,.output_ramp=PID_RAMP,.limit=PID_LIMIT,.error_prev=0,.output_prev=0,.integral_prev=0};
@@ -957,9 +959,18 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     #endif
     #ifdef MOT_TEMP_DERATE
     temp_derate = _constrain(((float)abs(T_Mot)-(float)T_DERATE_END)/(T_DERATE_START-T_DERATE_END),0.0f,1.0f);
+
+    // temp_derate = LowPassFilter_operator(temp_derate, &filter_temp_derate);
+
+    float temp_derate_percent = _constrain(last_percent, - temp_derate, temp_derate);
+    temp_derate_percent = LowPassFilter_operator(temp_derate_percent, &filter_temp_derate);
     #endif
     //input init
-    last_percent = _constrain(last_percent,-temp_derate,temp_derate);
+    // last_percent = _constrain(last_percent,-temp_derate,temp_derate);
+    if (T_Mot > T_DERATE_START)
+    {
+      last_percent = temp_derate_percent;
+    }
     float target_Is = max_current*last_percent;
     float target_Iq = target_Is;
     float target_Id = 0.0f;    
@@ -1077,7 +1088,6 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
       // CAN_Send_Heartbeat();
       indexHeartbeat = 0;
     }
-
     uint16_t report_status = 0;
     if(inverter_state == STATE_READY) 
     {
@@ -1476,7 +1486,8 @@ void HAL_FDCAN_RxFifo1Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo1ITs)
           Mot_Curr = val;
           for (size_t i = 0; i < 1024; i++)
           {
-            Mot_Conv[i] = (int16_t)10*((float)(1650-(3300*i/1024))/Mot_Curr/3.795-1000/3.795);
+            Mot_Conv[i] = (int16_t)((float)(10/3.795)*(float)(-1000+((-0.55*2200+((1.1*2200*i)/(1024)))/(0.55-1.01-(1.1*i/1024)))));
+            // Mot_Conv[i] = (int16_t)10*((float)(1650-(3300*i/1024))/Mot_Curr/3.795-1000/3.795);
             // if (Mot_Conv[i] < 0)
             // {
             //   Mot_Conv[i] = 0;
@@ -1589,6 +1600,7 @@ void Enter_ERROR_State(INV_Errortypedef error)
   LowPassFilter_reset(&filter_current_Iabc[2]);
   LowPassFilter_reset(&filter_current_Iq);
   LowPassFilter_reset(&filter_current_Id);
+  LowPassFilter_reset(&filter_temp_derate);
   // LowPassFilter_reset(&filter_RPM);
 }
 

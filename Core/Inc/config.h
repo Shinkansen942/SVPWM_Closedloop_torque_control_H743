@@ -58,22 +58,22 @@
 #define LEVEL_1_SOFT_OC_TIME        100      //should be in pwm cycles, 100 is 4ms
 #define LEVEL_2_SOFT_OC_TIME       24      //should be in pwm cycles, 24 is 1ms
 #define ENC_TIME            50      //should be in pwm cycles, 50 is 2ms
-#define MAX_FLUX_ID         40.0f   //60A                                                                                                          .0f   //40A
-#define MAX_TORQUE_FW_ID    40.0f   //40A
+#define MAX_FLUX_ID         70.0f   //60A                                                                                                          .0f   //40A
+#define MAX_TORQUE_FW_ID    70.0f   //40A
 #define MINIMUM_FW_ID       2.0f    //2A
 
-#define QKP     0.8f   // 2.3f //4.8f //1.4f (new)
-#define DKP     3.0f   // 2.3f //3.84f //0.92f (new)
-#define QKI     200.0f // 724.5f //3.0f //466f (new)
-#define DKI     25.0f // 724.5f //3.0f // 466f (new)
+// #define QKP     0.8f   // 2.3f //4.8f //1.4f (new)
+// #define DKP     3.0f   // 2.3f //3.84f //0.92f (new)
+// #define QKI     200.0f // 724.5f //3.0f //466f (new)
+// #define DKI     25.0f // 724.5f //3.0f // 466f (new)
 #define FWKP    0.0f //not used
 #define FWKI    1000.0f //not used
 
 //SIMULINK tuned PID values
-// #define QKP              1.4f
-// #define DKP              0.92f
-// #define QKI              466f 
-// #define DKI              466f
+#define QKP              1.24f//1.4f
+#define DKP              0.81f//0.92f
+#define QKI              402.0f//466.0f 
+#define DKI              402.0f//466.0f
 
 //MATLAB tuned PID values
 // #define QKP             0.226f
@@ -155,7 +155,7 @@
 
 #endif
 #ifdef MOT_RR
-#define ZERO_ELECTRIC_ANGLE 3.86f //should be in radians
+#define ZERO_ELECTRIC_ANGLE 3.98f//3.86f //should be in radians
 #define MOT_CURR 0.907f
 #define FILENAME "MOT_RR_%04d%02d%02d_%02d%02d%02d_NEW_V2_5.bin"
 #define MAX_600V //define to use 600V sensing, undefine to use 400V sensing

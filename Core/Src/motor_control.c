@@ -123,9 +123,9 @@ void setPhaseVoltage(float Uq,float Ud, float angle_el, float rpm, TIM_TypeDef *
   #endif
 
   #ifdef LINEAR_LIMITED_SVPWM
-  float Da = _constrain((Ua / voltage_power_supply),0.0f,1.0f);
-  float Db = _constrain((Ub / voltage_power_supply),0.0f,1.0f);
-  float Dc = _constrain((Uc / voltage_power_supply),0.0f,1.0f);
+  float Da = Ua / voltage_power_supply;
+  float Db = Ub / voltage_power_supply;
+  float Dc = Uc / voltage_power_supply;
   #endif
 
   #ifdef SVPWM

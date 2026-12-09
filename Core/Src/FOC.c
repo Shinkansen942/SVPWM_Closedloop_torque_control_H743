@@ -63,7 +63,7 @@ void torque_to_current(float last_percent, float* Id, float* Iq)
 float current_to_torque(float Iq, float Id)
 {
     float T_constant = 1.5f * pole_multipler * (flux_linkage_m + (Ld - Lq) * Id);
-    T_constant = _constrain(T_constant, torque_constant * 0.8f, torque_constant * 1.3f); // prevent division by zero
+    // T_constant = _constrain(T_constant, torque_constant * 0.7f, torque_constant * 1.4f); // prevent division by zero
     float T = Iq * T_constant;
     return T;
 }
